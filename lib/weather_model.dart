@@ -24,3 +24,26 @@ class WeatherModel{
   }
   
 }
+class DailyForecast {
+  final String date;
+  final int weatherCode;
+  final double maxTemperature;
+  final double minTemperature;
+
+  DailyForecast({
+    required this.date,
+    required this.weatherCode,
+    required this.maxTemperature,
+    required this.minTemperature,
+  });
+
+  factory DailyForecast.fromJson(Map<String, dynamic> json) {
+    return DailyForecast(
+      date: json['date'],
+      weatherCode: json['weather_code'],
+      maxTemperature: (json['temperature_2m_max'] as num).toDouble(),
+      minTemperature: (json['temperature_2m_min'] as num).toDouble(),
+    );
+  }
+}
+

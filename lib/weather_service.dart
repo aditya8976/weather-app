@@ -37,4 +37,43 @@ class WeatherService {
     final weather=await fetchWeather(location.latitude,location.longitude);
     return weather;
 }
+  Future<List<DailyForecast>> fetchDailyForecast(
+    double latitude, double longitude) async {
+
+  final url = Uri.https(
+    'api.open-meteo.com',
+    '/v1/forecast',
+    {
+      'latitude': latitude.toString(),
+      'longitude': longitude.toString(),
+      'daily': 'weather_code,temperature_2m_max,temperature_2m_min',
+      'forecast_days': '7',
+      'timezone': 'auto',
+    },
+  );
+
+  final response = await http.get(url);
+
+  if (response.statusCode == 200) {
+    final data = jsonDecode(response.body);
+    final dailyData = data['daily'];
+
+    List<DailyForecast> forecasts = [];
+
+    for (int i = 0; i < dailyData['time'].length; i++) {
+      forecasts.add(
+        DailyForecast.fromJson({
+          'date': dailyData['time'][i],
+          'weather_code': dailyData['weather_code'][i],
+          'temperature_2m_max': dailyData['temperature_2m_max'][i],
+          'temperature_2m_min': dailyData['temperature_2m_min'][i],
+        }),
+      );
+    }
+
+    return forecasts;
+  } else {
+    throw Exception('Failed to fetch daily forecast');
+  }
+}
 }
