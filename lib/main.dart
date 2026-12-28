@@ -42,6 +42,7 @@ class _WeatherHomePageState extends State<WeatherHomePage> {
   bool isLoading = false;
   List<DailyForecast> forecastData = [];
   List<HourlyForecast> hourlyData = [];
+  String? errorMessage;
   Color getBackgroundColor() {
   final hour = DateTime.now().hour;
 
@@ -136,6 +137,14 @@ IconData getHourlyWeatherIcon(int code) {
 
   return Icons.cloud;
 }
+String formatHour(DateTime time) {
+  final hour = time.hour;
+  final period = hour >= 12 ? "PM" : "AM";
+
+  final formattedHour = hour % 12 == 0 ? 12 : hour % 12;
+
+  return "$formattedHour $period";
+}
   @override
   
   Widget build(BuildContext context) {
@@ -163,234 +172,342 @@ IconData getHourlyWeatherIcon(int code) {
     child: SafeArea(
       child: Padding(
         padding: const EdgeInsets.all(16),
-        child: Column(
-          children:
-          [ TextField(
-               controller: cityController,
-               style: TextStyle(color: getForegroundColor()),
-                 decoration:  InputDecoration(
-                   hintText: "Enter City Name",
-                   hintStyle: TextStyle(
-                    color: getForegroundColor()
+        child: SingleChildScrollView(
+          child: Column(
+            children:
+            [ TextField(
+                 controller: cityController,
+                 style: TextStyle(color: getForegroundColor()),
+                   decoration:  InputDecoration(
+                     hintText: "Enter City Name",
+                     hintStyle: TextStyle(
+                      color: getForegroundColor()
+                     ),
+                     border: OutlineInputBorder(),
+                     prefixIcon: Icon(Icons.search,color: getForegroundColor(),)
                    ),
-                   border: OutlineInputBorder(),
-                   prefixIcon: Icon(Icons.search,color: getForegroundColor(),)
-                 ),
-             ),
-             const SizedBox(height: 20,),
-      
-              ElevatedButton(
-                onPressed: () async {
-                  final city = cityController.text.trim();
-      
-                  setState(() {
-                    if (city.isEmpty) {
-                    return;
-                  }
-                    isLoading = true;
-                  });
-      
-                  try {
-                    final weather = await weatherService.getWeatherByCity(city);
-                    final location=await weatherService.searchLocation(city);
-                    final forecast = await weatherService.fetchDailyForecast(
-                      location.latitude,
-                      location.longitude,);
-                    final hourly = await weatherService.fetchHourlyForecast(
-                    location.latitude,
-                    location.longitude,
-                  );
-              
-                    setState(() {
-                      weatherData = weather;
-                      searchedCity=city;
-                       forecastData = forecast;
-                       hourlyData=hourly;
-                    });
-                    
-                  } 
-                  catch (e) {
-                      debugPrint("Error fetching weather: $e");
+               ),
+               const SizedBox(height: 20,),
+                
+                ElevatedButton(
+                  onPressed: () async {
+                    final city = cityController.text.trim();
+                     if (city.isEmpty) {
+                      return;
                     }
-                    finally {
                     setState(() {
-                      isLoading = false;
+                     
+                      isLoading = true;
+                       weatherData = null;
+                      searchedCity = null;
+                      forecastData = [];
+                      hourlyData = [];
+                      errorMessage=null;
                     });
-                  }
-                },
-                child: const Text("Search Weather"),
-              ),
-              
-                if (isLoading)
-                const WeatherShimmer()
-                else if (weatherData != null)
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(24),
-                      child: BackdropFilter(
-                        filter: ImageFilter.blur(
-                          sigmaX: 10,
-                          sigmaY: 10,
+                
+                    try {
+                      
+                      final location = await weatherService.searchLocation(city);
+                      final weather = await weatherService.fetchWeather(
+                        location.latitude,
+                        location.longitude,
+                      );
+                      final forecast = await weatherService.fetchDailyForecast(
+                        location.latitude,
+                        location.longitude,);
+                      final hourly = await weatherService.fetchHourlyForecast(
+                      location.latitude,
+                      location.longitude,
+                    );
+                
+                      setState(() {
+                        weatherData = weather;
+                        searchedCity=city;
+                         forecastData = forecast;
+                         hourlyData=hourly;
+                      });
+                      
+                    } 
+                    catch (e) {
+                        debugPrint("Error fetching weather: $e");
+                         setState(() {
+                            errorMessage = e.toString();
+                          });
+                      }
+                      finally {
+                      setState(() {
+                        isLoading = false;
+                      });
+                    }
+                  },
+                  child: const Text("Search Weather"),
+                ),
+                
+                  if (isLoading)
+                  const WeatherShimmer()
+                  else if (weatherData != null)
+                  ...[
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(24),
+                        child: BackdropFilter(
+                          filter: ImageFilter.blur(
+                            sigmaX: 10,
+                            sigmaY: 10,
+                          ),
+                          child: Container(
+                            padding: const EdgeInsets.all(20),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.2),
+                              borderRadius: BorderRadius.circular(24),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.3),
+                              ),
+                            ),
+                            child: Column(
+                              children: [
+                                Text(
+                                  searchedCity ?? "",
+                                  style: TextStyle(
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.bold,
+                                    color: getForegroundColor(),
+                                  ),
+                                ),
+                                Text(
+                                  "${weatherData!.temperature} °C",
+                                  style:  TextStyle(
+                                    fontSize: 48,
+                                    fontWeight: FontWeight.bold,
+                                    color: getForegroundColor(),
+                                  ),
+                                ),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                        getWeatherDescription(),
+                                        style: TextStyle(
+                                          fontSize: 23,
+                                          fontWeight: FontWeight.w600,
+                                          color: getForegroundColor(),
+                                        ),
+                                      ),
+                                    Icon(getWeatherIcon(),
+                                    size: 40,
+                                    color: getForegroundColor(),)
+                                  ],
+                                ),
+                                const SizedBox(height: 10,),
+                                Text("Feels like: ${weatherData!.apparentTemperature} °C",
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                  color: getForegroundColor()
+                                ),
+                                ),
+                                const SizedBox(height:20),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                                  children: [
+                                    Column(
+                                      children: [
+                                        Icon(Icons.water_drop,color: getForegroundColor(),size: 25,),
+                                        Text("${weatherData!.humidity}%",
+                                        style: TextStyle(
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.bold,
+                                          color: getForegroundColor()
+                                        ),
+                                        ),
+                                        Text("Humidity",
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.bold,
+                                          color: getForegroundColor()
+                                        ),
+                                        ),
+                                      ],
+                                    ),
+                                  
+                                
+                                Column(
+                                  children: [
+                                    Icon(Icons.air,color: getForegroundColor(),size: 25,),
+                                    Text("${weatherData!.windspeed} km/h",
+                                    style: TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.bold,
+                                      color: getForegroundColor()
+                                    ),
+                                    ),
+                                    Text("Wind Speed",
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.bold,
+                                      color: getForegroundColor()
+                                    ),
+                                    ),
+                                  ],
+                                ),
+                                ],
+                                ),
+                             
+          
+                              
+          
+                              ],
+                            ),
+                          ),
                         ),
-                        child: Container(
-                          padding: const EdgeInsets.all(20),
+                      ),
+                       const SizedBox(height: 20),
+                      SizedBox(
+                      height: 160,
+                      child: ListView.builder(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: hourlyData.length,
+                        itemBuilder: (context, index) {
+                          final hourly = hourlyData[index];
+          
+                          return Container(
+                            width: 100,
+                            margin: const EdgeInsets.only(right: 12),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.18),
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.3),
+                              ),
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                              children: [
+                                Text(
+                                  formatHour(hourly.time),
+                                  style: TextStyle(
+                                    color: getForegroundColor(),
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+          
+                                Icon(
+                                  getHourlyWeatherIcon(hourly.weatherCode),
+                                  size: 30,
+                                  color: getForegroundColor(),
+                                ),
+          
+                                Text(
+                                  "${hourly.temperature.toStringAsFixed(1)}°C",
+                                  style: TextStyle(
+                                    color: getForegroundColor(),
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 25),
+                    Text(
+                      "7-Day Forecast",
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: getForegroundColor(),
+                      ),
+                    ),
+
+                    const SizedBox(height: 12),
+                    Column(
+                      children: forecastData.map((forecast) {
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 14,
+                          ),
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(24),
+                            color: Colors.white.withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(18),
                             border: Border.all(
                               color: Colors.white.withValues(alpha: 0.3),
                             ),
                           ),
-                          child: Column(
+                          child: Row(
                             children: [
-                              Text(
-                                searchedCity ?? "",
-                                style: TextStyle(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.bold,
-                                  color: getForegroundColor(),
+                              Expanded(
+                                  child: Text(
+                                    DateTime.parse(forecast.date).weekday == 1
+                                        ? "Monday"
+                                        : DateTime.parse(forecast.date).weekday == 2
+                                            ? "Tuesday"
+                                            : DateTime.parse(forecast.date).weekday == 3
+                                                ? "Wednesday"
+                                                : DateTime.parse(forecast.date).weekday == 4
+                                                    ? "Thursday"
+                                                    : DateTime.parse(forecast.date).weekday == 5
+                                                        ? "Friday"
+                                                        : DateTime.parse(forecast.date).weekday == 6
+                                                            ? "Saturday"
+                                                            : "Sunday",
+                                    style: TextStyle(
+                                      color: getForegroundColor(),
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
                                 ),
+
+                              Icon(
+                                getHourlyWeatherIcon(forecast.weatherCode),
+                                size: 28,
+                                color: getForegroundColor(),
                               ),
-                              Text(
-                                "${weatherData!.temperature} °C",
-                                style:  TextStyle(
-                                  fontSize: 48,
-                                  fontWeight: FontWeight.bold,
-                                  color: getForegroundColor(),
-                                ),
-                              ),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
+
+                              const SizedBox(width: 20),
+
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
                                   Text(
-                                      getWeatherDescription(),
-                                      style: TextStyle(
-                                        fontSize: 23,
-                                        fontWeight: FontWeight.w600,
-                                        color: getForegroundColor(),
-                                      ),
+                                    "${forecast.maxTemperature.toStringAsFixed(1)}°C",
+                                    style: TextStyle(
+                                      color: getForegroundColor(),
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.bold,
                                     ),
-                                  Icon(getWeatherIcon(),
-                                  size: 40,
-                                  color: getForegroundColor(),)
-                                ],
-                              ),
-                              const SizedBox(height: 10,),
-                              Text("Feels like: ${weatherData!.apparentTemperature} °C",
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                                color: getForegroundColor()
-                              ),
-                              ),
-                              const SizedBox(height:20),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                                children: [
-                                  Column(
-                                    children: [
-                                      Icon(Icons.water_drop,color: getForegroundColor(),size: 25,),
-                                      Text("${weatherData!.humidity}%",
-                                      style: TextStyle(
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.bold,
-                                        color: getForegroundColor()
-                                      ),
-                                      ),
-                                      Text("Humidity",
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.bold,
-                                        color: getForegroundColor()
-                                      ),
-                                      ),
-                                    ],
                                   ),
-                                
-                              
-                              Column(
-                                children: [
-                                  Icon(Icons.air,color: getForegroundColor(),size: 25,),
-                                  Text("${weatherData!.windspeed} km/h",
-                                  style: TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.bold,
-                                    color: getForegroundColor()
-                                  ),
-                                  ),
-                                  Text("Wind Speed",
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.bold,
-                                    color: getForegroundColor()
-                                  ),
+                                  Text(
+                                    "${forecast.minTemperature.toStringAsFixed(1)}°C",
+                                    style: TextStyle(
+                                      color: getForegroundColor().withValues(alpha: 0.7),
+                                      fontSize: 14,
+                                    ),
                                   ),
                                 ],
                               ),
-                              ],
-                              ),
-                           
-
-                            
-
                             ],
                           ),
-                        ),
-                      ),
+                        );
+                      }).toList(),
                     ),
-                     const SizedBox(height: 20),
-              
-
-              SizedBox(
-                height: 160,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: hourlyData.length,
-                  itemBuilder: (context, index) {
-                    final hourly = hourlyData[index];
-
-                    return Container(
-                      width: 100,
-                      margin: const EdgeInsets.only(right: 12),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.18),
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.3),
-                        ),
+                  ]
+                  else if (errorMessage != null)
+                    Text(
+                      errorMessage!,
+                      style: TextStyle(
+                        color: getForegroundColor(),
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
                       ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: [
-                          Text(
-                            "${hourly.time.hour.toString().padLeft(2, '0')}:00",
-                            style: TextStyle(
-                              color: getForegroundColor(),
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-
-                          Icon(
-                            getHourlyWeatherIcon(hourly.weatherCode),
-                            size: 30,
-                            color: getForegroundColor(),
-                          ),
-
-                          Text(
-                            "${hourly.temperature.toStringAsFixed(1)}°C",
-                            style: TextStyle(
-                              color: getForegroundColor(),
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ), 
-            ]
-          )
+                      textAlign: TextAlign.center,
+                    ),        
+              ]
+            ),
+        )
           
         ),
         
@@ -404,6 +521,7 @@ void dispose() {
   super.dispose();
 }
 }
+
 class WeatherShimmer extends StatelessWidget {
   const WeatherShimmer({super.key});
 
@@ -412,46 +530,74 @@ class WeatherShimmer extends StatelessWidget {
     return Shimmer.fromColors(
       baseColor: Colors.grey.shade300,
       highlightColor: Colors.grey.shade100,
-      child: Container(
-        width: double.infinity,
-padding: const EdgeInsets.all(20),
-decoration: BoxDecoration(
-  color: Colors.white,
-  borderRadius: BorderRadius.circular(24),
-),
-child: Column(
-  children: [
-    Container(
-      height: 45,
-      width: 150,
-      color: Colors.white,
-    ),
-    const SizedBox(height: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Current weather placeholder
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: Column(
+              children: [
+                Container(height: 25, width: 150, color: Colors.white),
+                const SizedBox(height: 15),
+                Container(height: 50, width: 120, color: Colors.white),
+                const SizedBox(height: 15),
+                Container(height: 20, width: 160, color: Colors.white),
+                const SizedBox(height: 25),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    Container(height: 65, width: 100, color: Colors.white),
+                    Container(height: 65, width: 100, color: Colors.white),
+                  ],
+                ),
+              ],
+            ),
+          ),
 
-    Container(
-      height: 18,
-      width: 120,
-      color: Colors.white,
-    ),
-    const SizedBox(height: 25),
+          const SizedBox(height: 25),
 
-    Row(
-      mainAxisAlignment: MainAxisAlignment.spaceAround,
-      children: [
-        Container(
-          height: 65,
-          width: 100,
-          color: Colors.white,
-        ),
-        Container(
-          height: 65,
-          width: 100,
-          color: Colors.white,
-        ),
-      ],
-    ),
-  ],
-),
+          SizedBox(
+            height: 140,
+            child: Row(
+              children: List.generate(
+                4,
+                (index) => Expanded(
+                  child: Container(
+                    margin: const EdgeInsets.only(right: 10),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 25),
+
+          Container(height: 22, width: 150, color: Colors.white,alignment: Alignment.center,),
+          const SizedBox(height: 12),
+
+          ...List.generate(
+            7,
+            (index) => Container(
+              height: 65,
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 10),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
