@@ -76,4 +76,50 @@ class WeatherService {
     throw Exception('Failed to fetch daily forecast');
   }
 }
+Future<List<HourlyForecast>> fetchHourlyForecast(
+    double latitude, double longitude) async {
+
+  final url = Uri.https(
+    'api.open-meteo.com',
+    '/v1/forecast',
+    {
+      'latitude': latitude.toString(),
+      'longitude': longitude.toString(),
+      'hourly': 'temperature_2m,relative_humidity_2m,weather_code',
+      'forecast_days': '2',
+      'timezone': 'auto',
+    },
+  );
+
+  final response = await http.get(url);
+
+  if (response.statusCode == 200) {
+    final data = jsonDecode(response.body);
+    final hourlyData = data['hourly'];
+
+    List<HourlyForecast> forecasts = [];
+
+    for (int i = 0; i < hourlyData['time'].length; i++) {
+      forecasts.add(
+        HourlyForecast.fromJson({
+          'time': hourlyData['time'][i],
+          'temperature': hourlyData['temperature_2m'][i],
+          'humidity': hourlyData['relative_humidity_2m'][i],
+          'weather_code': hourlyData['weather_code'][i],
+        }),
+      );
+    }
+
+    final now = DateTime.now();
+
+final next24Hours = forecasts.where((forecast) {
+  return forecast.time.isAfter(now) &&
+      forecast.time.isBefore(now.add(const Duration(hours: 24)));
+}).toList();
+
+return next24Hours;
+  } else {
+    throw Exception('Failed to fetch hourly forecast');
+  }
+}
 }

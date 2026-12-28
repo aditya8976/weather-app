@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'weather_service.dart';
 import 'weather_model.dart';
@@ -40,6 +41,7 @@ class _WeatherHomePageState extends State<WeatherHomePage> {
   String? searchedCity;
   bool isLoading = false;
   List<DailyForecast> forecastData = [];
+  List<HourlyForecast> hourlyData = [];
   Color getBackgroundColor() {
   final hour = DateTime.now().hour;
 
@@ -117,6 +119,23 @@ IconData getWeatherIcon() {
 
   return Icons.cloud;
 }
+IconData getHourlyWeatherIcon(int code) {
+  if (code == 0) {
+    return Icons.wb_sunny;
+  } else if (code <= 3) {
+    return Icons.cloud;
+  } else if (code == 45 || code == 48) {
+    return Icons.air;
+  } else if (code >= 51 && code <= 67) {
+    return Icons.grain;
+  } else if (code >= 71 && code <= 86) {
+    return Icons.ac_unit;
+  } else if (code >= 95) {
+    return Icons.thunderstorm;
+  }
+
+  return Icons.cloud;
+}
   @override
   
   Widget build(BuildContext context) {
@@ -148,12 +167,14 @@ IconData getWeatherIcon() {
           children:
           [ TextField(
                controller: cityController,
-               style: TextStyle(color: Colors.white),
-                 decoration: const InputDecoration(
+               style: TextStyle(color: getForegroundColor()),
+                 decoration:  InputDecoration(
                    hintText: "Enter City Name",
-                   hintStyle: TextStyle(color: Colors.white),
+                   hintStyle: TextStyle(
+                    color: getForegroundColor()
+                   ),
                    border: OutlineInputBorder(),
-                   prefixIcon: Icon(Icons.search,color: Colors.white,)
+                   prefixIcon: Icon(Icons.search,color: getForegroundColor(),)
                  ),
              ),
              const SizedBox(height: 20,),
@@ -164,21 +185,27 @@ IconData getWeatherIcon() {
       
                   setState(() {
                     if (city.isEmpty) {
-  return;
-}
+                    return;
+                  }
                     isLoading = true;
                   });
       
                   try {
                     final weather = await weatherService.getWeatherByCity(city);
-                    final location = await weatherService.searchLocation(city);
+                    final location=await weatherService.searchLocation(city);
                     final forecast = await weatherService.fetchDailyForecast(
                       location.latitude,
                       location.longitude,);
+                    final hourly = await weatherService.fetchHourlyForecast(
+                    location.latitude,
+                    location.longitude,
+                  );
+              
                     setState(() {
                       weatherData = weather;
                       searchedCity=city;
                        forecastData = forecast;
+                       hourlyData=hourly;
                     });
                     
                   } 
@@ -276,16 +303,6 @@ IconData getWeatherIcon() {
                                         color: getForegroundColor()
                                       ),
                                       ),
-                                      const SizedBox(height: 25),
-
-                                      const Text(
-                                        "7-Day Forecast",
-                                        style: TextStyle(
-                                          fontSize: 22,
-                                          fontWeight: FontWeight.bold,
-                                          color: Colors.white,
-                                        ),
-                                      ),
                                     ],
                                   ),
                                 
@@ -300,30 +317,83 @@ IconData getWeatherIcon() {
                                     color: getForegroundColor()
                                   ),
                                   ),
-                                  
+                                  Text("Wind Speed",
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.bold,
+                                    color: getForegroundColor()
+                                  ),
+                                  ),
                                 ],
-                                
                               ),
-                             
                               ],
                               ),
-                               const SizedBox(height: 25),
-                                const Text(
-                                  "7-Day Forecast",
-                                  style: TextStyle(
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.white,
-                                  ),
-                                ),
+                           
+
+                            
+
                             ],
                           ),
                         ),
                       ),
                     ),
+                     const SizedBox(height: 20),
+              
+
+              SizedBox(
+                height: 160,
+                child: ListView.builder(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: hourlyData.length,
+                  itemBuilder: (context, index) {
+                    final hourly = hourlyData[index];
+
+                    return Container(
+                      width: 100,
+                      margin: const EdgeInsets.only(right: 12),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.3),
+                        ),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: [
+                          Text(
+                            "${hourly.time.hour.toString().padLeft(2, '0')}:00",
+                            style: TextStyle(
+                              color: getForegroundColor(),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+
+                          Icon(
+                            getHourlyWeatherIcon(hourly.weatherCode),
+                            size: 30,
+                            color: getForegroundColor(),
+                          ),
+
+                          Text(
+                            "${hourly.temperature.toStringAsFixed(1)}°C",
+                            style: TextStyle(
+                              color: getForegroundColor(),
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ), 
             ]
           )
+          
         ),
+        
     )
     ),
     );

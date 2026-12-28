@@ -46,4 +46,26 @@ class DailyForecast {
     );
   }
 }
+class HourlyForecast {
+  final DateTime time;
+  final double temperature;
+  final double humidity;
+  final int weatherCode;
+
+  HourlyForecast({
+    required this.time,
+    required this.temperature,
+    required this.humidity,
+    required this.weatherCode,
+  });
+
+  factory HourlyForecast.fromJson(Map<String, dynamic> json) {
+    return HourlyForecast(
+      time: DateTime.parse(json['time']),
+      temperature: (json['temperature'] as num).toDouble(),
+      humidity: (json['humidity'] as num).toDouble(),
+      weatherCode: json['weather_code'],
+    );
+  }
+}
 
